@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Premium Hesap Makinesi</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+        }
+
+        body {
+            background-color: #000000;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .calculator {
+            width: 100%;
+            max-width: 420px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            padding-bottom: 40px;
+            position: relative;
+        }
+
+        .toast {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: rgba(255, 255, 255, 0.95);
+            color: #000;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 1.2rem;
+            font-weight: 500; 
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            z-index: 100;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .history-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 65%;
+            background: rgba(30, 30, 30, 0.75);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-bottom-left-radius: 30px;
+            border-bottom-right-radius: 30px;
+            transform: translateY(-100%);
+            transition: transform 0.4s cubic-bezier(0.3, 1, 0.3, 1);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            padding: 30px 20px 20px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .history-panel.open {
+            transform: translateY(0);
+        }
+        
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .history-header span {
+            font-size: 1.3rem;
+            color: #ffffff;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        .sound-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: background 0.2s;
+        }
+
+        .sound-btn:active {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .pull-indicator {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 4px;
+            background-color: rgba(255, 255, 255, 0.3);
+            border-radius: 2px;
+        }
+
+        .history-list {
+            flex-grow: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            text-align: right;
+            padding-bottom: 20px;
+        }
+        
+        .history-list::-webkit-scrollbar { display: none; }
+        .history-list { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .history-item {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 10px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .history-item .expr { color: #8c8c8c; font-size: 1.2rem; font-weight: 300; margin-bottom: 4px; }
+        .history-item .res { color: #ffffff; font-size: 1.8rem; font-weight: 500; }
+
+        .display {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: flex-end;
+            padding-bottom: 25px;
+            padding-right: 10px;
+            padding-left: 10px;
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+            z-index: 10;
+        }
+
+        .display::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 3px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+
+        .history {
+            color: #8c8c8c;
+            font-size: 2.2rem;
+            font-weight: 300; 
+            margin-bottom: 10px;
+            min-height: 3.2rem;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+        .result {
+            color: #ffffff;
+            font-size: 5.5rem;
+            font-weight: 300;
+            line-height: 1;
+            letter-spacing: -1px;
+            white-space: nowrap;
+            transform-origin: right bottom;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 4px;
+            height: 0.85em;
+            background-color: #ff9f0a;
+            border-radius: 2px;
+            margin: 0 1px;
+            animation: cursorBlink 1.2s infinite;
+        }
+
+        @keyframes cursorBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .char {
+            display: inline-block;
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            width: 100%;
+            z-index: 10;
+        }
+
+        .btn {
+            border: none;
+            outline: none;
+            border-radius: 50%;
+            aspect-ratio: 1;
+            font-size: 2.2rem;
+            font-weight: 400; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: filter 0.1s ease;
+            box-shadow: 
+                inset 1.5px 1.5px 2px rgba(255, 255, 255, 0.15), 
+                inset -1.5px -1.5px 2px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn:active {
+            filter: brightness(1.3);
+        }
+
+        .btn-top { background-color: #555555; color: #ffffff; font-weight: 500; font-size: 2rem;}
+        .btn-top svg { width: 32px; height: 32px; stroke: #ffffff; }
+        .btn-num { background-color: #333333; color: #ffffff; }
+        
+        .btn-op { 
+            background-color: #ff9f0a; 
+            color: #ffffff; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+        }
+        .btn-op svg { 
+            width: 32px; 
+            height: 32px; 
+            display: block; 
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        <div class="toast" id="toast">Kopyalandı ✓</div>
+        
+        <div class="history-panel" id="historyPanel">
+            <div class="history-header">
+                <span>İşlem Geçmişi</span>
+                <button class="sound-btn" id="soundToggle" title="Sesi Aç/Kapat">🔊</button>
+            </div>
+            <div class="history-list" id="historyList">
+                <div style="color:#8c8c8c; text-align:center; font-size:1.1rem; font-weight:300; margin-top:20px;">Henüz geçmiş yok.</div>
+            </div>
+            <div class="pull-indicator"></div>
+        </div>
+
+        <div class="display" id="displayArea" title="Geçmişi açmak için aşağı kaydırın">
+            <div class="history" id="history"></div>
+            <div class="result" id="result"></div>
+        </div>
+
+        <div class="keypad">
+            <button class="btn btn-top" onclick="backspace()">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"></path>
+                    <line x1="16" y1="9" x2="10" y2="15"></line>
+                    <line x1="10" y1="9" x2="16" y2="15"></line>
+                </svg>
+            </button>
+            <button class="btn btn-top" onclick="clearAll()">AC</button>
+            <button class="btn btn-top" onclick="percent()">%</button>
+            
+            <button class="btn btn-op" onclick="setOp('÷')">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round">
+                    <circle cx="12" cy="7" r="1.5" fill="currentColor" stroke="none"></circle>
+                    <line x1="6" y1="12" x2="18" y2="12" stroke="currentColor"></line>
+                    <circle cx="12" cy="17" r="1.5" fill="currentColor" stroke="none"></circle>
+                </svg>
+            </button>
+
+            <button class="btn btn-num" onclick="append('7')">7</button>
+            <button class="btn btn-num" onclick="append('8')">8</button>
+            <button class="btn btn-num" onclick="append('9')">9</button>
+            
+            <button class="btn btn-op" onclick="setOp('×')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <line x1="8" y1="8" x2="16" y2="16"></line>
+                    <line x1="16" y1="8" x2="8" y2="16"></line>
+                </svg>
+            </button>
+
+            <button class="btn btn-num" onclick="append('4')">4</button>
+            <button class="btn btn-num" onclick="append('5')">5</button>
+            <button class="btn btn-num" onclick="append('6')">6</button>
+            
+            <button class="btn btn-op" onclick="setOp('−')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <line x1="6" y1="12" x2="18" y2="12"></line>
+                </svg>
+            </button>
+
+            <button class="btn btn-num" onclick="append('1')">1</button>
+            <button class="btn btn-num" onclick="append('2')">2</button>
+            <button class="btn btn-num" onclick="append('3')">3</button>
+            
+            <button class="btn btn-op" onclick="setOp('+')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <line x1="12" y1="6" x2="12" y2="18"></line>
+                    <line x1="6" y1="12" x2="18" y2="12"></line>
+                </svg>
+            </button>
+
+            <button class="btn btn-num" onclick="toggleSign()">±</button>
+            <button class="btn btn-num" onclick="append('0')">0</button>
+            <button class="btn btn-num" onclick="append('.')">,</button>
+            
+            <button class="btn btn-op" onclick="calculate()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <line x1="6" y1="9" x2="18" y2="9"></line>
+                    <line x1="6" y1="15" x2="18" y2="15"></line>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const resultEl = document.getElementById('result');
+        const historyEl = document.getElementById('history');
+        const historyPanel = document.getElementById('historyPanel');
+        const historyList = document.getElementById('historyList');
+        const displayArea = document.getElementById('displayArea');
+        const toast = document.getElementById('toast');
+        const soundToggle = document.getElementById('soundToggle');
+
+        let current = '0';
+        let cursorPos = 1; 
+        let previous = '';
+        let operator = '';
+        let justCalculated = false;
+        let operatorJustPressed = false;
+        let calculationLog = [];
+
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playClickSound() {
+            if (!soundEnabled || !audioCtx) return;
+            
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(400, audioCtx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.04);
+            
+            gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.04);
+            
+            oscillator.start(audioCtx.currentTime);
+            oscillator.stop(audioCtx.currentTime + 0.04);
+        }
+
+        soundToggle.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
+            if(soundEnabled) initAudio();
+        });
+
+        document.querySelectorAll('.btn').forEach(btn => {
+            btn.addEventListener('pointerdown', () => {
+                initAudio();
+                playClickSound();
+                if (navigator.vibrate) {
+                    navigator.vibrate(15);
+                }
+            });
+        });
+
+        // Sayıları binlik kısımlarına ayırmak ve imlecin doğru konumlanması için özel fonksiyon
+        function formatNumberWithCursor(currStr, cPos) {
+            if (!currStr || currStr === '∞' || currStr === 'LEBLEBİ' || currStr === 'Hata') {
+                return { text: currStr, cursor: cPos };
+            }
+
+            let isNeg = currStr.startsWith('-');
+            let pureNum = isNeg ? currStr.substring(1) : currStr;
+            let purePos = isNeg ? cPos - 1 : cPos;
+            if(purePos < 0) purePos = 0;
+
+            let parts = pureNum.split('.');
+            let intPart = parts[0];
+            let decPart = parts.length > 1 ? parts[1] : null;
+
+            let formattedInt = "";
+            let newPos = purePos;
+
+            let count = 0;
+            // Tersten okuyarak binlik noktaları ekle
+            for (let i = intPart.length - 1; i >= 0; i--) {
+                formattedInt = intPart[i] + formattedInt;
+                count++;
+                if (count % 3 === 0 && i !== 0) {
+                    formattedInt = '.' + formattedInt;
+                    if (purePos > i) {
+                        newPos++;
+                    }
+                }
+            }
+
+            let resultStr = isNeg ? '−' + formattedInt : formattedInt;
+            let finalPos = isNeg ? newPos + 1 : newPos;
+
+            if (decPart !== null) {
+                resultStr += ',' + decPart; // Türk formatında ondalık kısmı ',' yapıyoruz
+            }
+
+            return { text: resultStr, cursor: finalPos };
+        }
+
+        function setCursorFromX(clientX) {
+            if (current === '∞' || current === 'LEBLEBİ' || current === 'Hata') return;
+            const charEls = resultEl.querySelectorAll('.char');
+            if (charEls.length === 0) {
+                cursorPos = 0;
+                updateDisplay();
+                return;
+            }
+
+            let newPos = charEls.length;
+            for (let i = 0; i < charEls.length; i++) {
+                const rect = charEls[i].getBoundingClientRect();
+                const mid = rect.left + rect.width / 2;
+                if (clientX < mid) {
+                    newPos = i;
+                    break;
+                } else if (clientX <= rect.right) {
+                    newPos = i + 1;
+                    break;
+                }
+            }
+
+            // Görünen elemanlardan orijinal veri indeksine dönüşüm (Binlik noktaları yok sayıyoruz)
+            let rawCount = 0;
+            let formattedElements = Array.from(charEls);
+            for (let i = 0; i < newPos; i++) {
+                // Eğer karakter binlik ayırıcı olan nokta değilse (yani orijinal karakterse) say
+                if (formattedElements[i].textContent !== '.') {
+                    rawCount++;
+                }
+            }
+
+            cursorPos = rawCount;
+            updateDisplay();
+        }
+
+        resultEl.addEventListener('click', (e) => {
+            setCursorFromX(e.clientX);
+        });
+
+        resultEl.addEventListener('touchmove', (e) => {
+            if (e.touches && e.touches.length > 0) {
+                setCursorFromX(e.touches[0].clientX);
+            }
+        }, {passive: true});
+
+        let startY = 0;
+        
+        displayArea.addEventListener('touchstart', (e) => {
+            startY = e.touches[0].clientY;
+        }, {passive: true});
+
+        displayArea.addEventListener('touchend', (e) => {
+            let endY = e.changedTouches[0].clientY;
+            if (endY - startY > 40) historyPanel.classList.add('open');
+        });
+        
+        displayArea.addEventListener('dblclick', () => {
+            historyPanel.classList.add('open');
+        });
+
+        historyPanel.addEventListener('touchstart', (e) => {
+            startY = e.touches[0].clientY;
+        }, {passive: true});
+
+        historyPanel.addEventListener('touchend', (e) => {
+            let endY = e.changedTouches[0].clientY;
+            if (startY - endY > 40) historyPanel.classList.remove('open');
+        });
+
+        function saveToHistory(expr, res) {
+            calculationLog.unshift({expr, res}); 
+            if (calculationLog.length > 50) calculationLog.pop(); 
+            historyList.innerHTML = calculationLog.map(item => `
+                <div class="history-item">
+                    <div class="expr">${item.expr}</div>
+                    <div class="res">${item.res}</div>
+                </div>
+            `).join('');
+        }
+
+        function adjustFontSize() {
+            const maxWidth = displayArea.clientWidth - 20; 
+            let currentSize = 5.5;
+            resultEl.style.fontSize = currentSize + 'rem';
+            
+            while (resultEl.scrollWidth > maxWidth && currentSize > 1.5) {
+                currentSize -= 0.1;
+                resultEl.style.fontSize = currentSize + 'rem';
+            }
+        }
+
+        function updateDisplay() {
+            // Hata metinlerinde doğrudan atlıyoruz
+            if (current === '∞' || current === 'LEBLEBİ' || current === 'Hata') {
+                let html = '';
+                let displayStr = current;
+                for (let i = 0; i <= displayStr.length; i++) {
+                    if (i === cursorPos) html += '<span class="cursor"></span>';
+                    if (i < displayStr.length) html += `<span class="char">${displayStr[i]}</span>`;
+                }
+                resultEl.innerHTML = html;
+                if (!justCalculated) {
+                    historyEl.textContent = operator ? formatNumberWithCursor(previous, 0).text + ' ' + operator : '';
+                }
+                adjustFontSize();
+                return;
+            }
+
+            let { text: formatted, cursor: newCursorPos } = formatNumberWithCursor(current, cursorPos);
+
+            // Güvenlik amaçlı imleç sınırları
+            if (newCursorPos < 0) newCursorPos = 0;
+            if (newCursorPos > formatted.length) newCursorPos = formatted.length;
+
+            let html = '';
+            for (let i = 0; i <= formatted.length; i++) {
+                if (i === newCursorPos) {
+                    html += '<span class="cursor"></span>';
+                }
+                if (i < formatted.length) {
+                    html += `<span class="char">${formatted[i]}</span>`;
+                }
+            }
+            
+            resultEl.innerHTML = html;
+
+            if (!justCalculated) {
+                let historyText = '';
+                if (operator) {
+                    let formattedPrev = formatNumberWithCursor(previous, 0).text;
+                    historyText = formattedPrev + ' ' + operator;
+                }
+                historyEl.textContent = historyText;
+            }
+            adjustFontSize();
+        }
+
+        function append(num) {
+            if (justCalculated) {
+                current = num;
+                previous = '';
+                operator = '';
+                historyEl.textContent = '';
+                justCalculated = false;
+                cursorPos = current.length;
+            } else if (operatorJustPressed) {
+                current = num;
+                operatorJustPressed = false;
+                cursorPos = current.length;
+            } else {
+                if (current.replace(/[^0-9]/g, '').length >= 15) return;
+                
+                if (current === '0' && num !== '.') {
+                    current = num;
+                    cursorPos = 1;
+                } else if (num === '.' && current.includes('.')) {
+                    return;
+                } else {
+                    current = current.slice(0, cursorPos) + num + current.slice(cursorPos);
+                    cursorPos++;
+                }
+            }
+            updateDisplay();
+        }
+
+        function setOp(op) {
+            if (justCalculated) {
+                previous = current;
+                justCalculated = false;
+            } else if (operator && !operatorJustPressed) {
+                calculate(false);
+                previous = current;
+            } else {
+                previous = current;
+            }
+            operator = op;
+            operatorJustPressed = true;
+            cursorPos = current.length;
+            updateDisplay();
+        }
+
+        function calculate(showHistory = true) {
+            if (current === '1837837' && !operator) {
+                current = 'LEBLEBİ';
+                cursorPos = current.length;
+                updateDisplay();
+                justCalculated = true;
+                return;
+            }
+
+            if (!operator || operatorJustPressed) return;
+            
+            if (previous === '898989' && current === '898989' && operator === '÷') {
+                let fmtPrev = formatNumberWithCursor(previous, 0).text;
+                let fmtCurr = formatNumberWithCursor(current, 0).text;
+                let exprToSave = fmtPrev + ' ' + operator + ' ' + fmtCurr;
+                
+                if (showHistory) {
+                    historyEl.textContent = exprToSave;
+                    justCalculated = true;
+                }
+                current = '∞';
+                cursorPos = 1;
+                operatorJustPressed = true;
+                updateDisplay();
+                if (showHistory) saveToHistory(exprToSave, current);
+                return;
+            }
+            
+            let num1 = parseFloat(previous);
+            let num2 = parseFloat(current);
+            let res = 0;
+            
+            switch(operator) {
+                case '+': res = num1 + num2; break;
+                case '−': res = num1 - num2; break;
+                case '×': res = num1 * num2; break;
+                case '÷': 
+                    if (num2 === 0) {
+                        current = 'Hata';
+                        operator = '';
+                        previous = '';
+                        cursorPos = current.length;
+                        updateDisplay();
+                        return;
+                    }
+                    res = num1 / num2; 
+                    break;
+            }
+            
+            res = Math.round(res * 100000000) / 100000000;
+            
+            let fmtPrev = formatNumberWithCursor(previous, 0).text;
+            let fmtCurr = formatNumberWithCursor(current, 0).text;
+            let exprToSave = fmtPrev + ' ' + operator + ' ' + fmtCurr;
+            
+            if (showHistory) {
+                historyEl.textContent = exprToSave;
+                justCalculated = true;
+            }
+            
+            current = String(res);
+            cursorPos = current.length;
+            operatorJustPressed = true;
+            updateDisplay();
+
+            if (showHistory) {
+                saveToHistory(exprToSave, formatNumberWithCursor(current, 0).text);
+            }
+        }
+
+        function clearAll() {
+            current = '0';
+            cursorPos = 1;
+            previous = '';
+            operator = '';
+            justCalculated = false;
+            operatorJustPressed = false;
+            historyEl.textContent = '';
+            updateDisplay();
+        }
+
+        function backspace() {
+            if (justCalculated || operatorJustPressed) return;
+            if (current === '∞' || current === 'LEBLEBİ' || current === 'Hata') {
+                clearAll();
+                return;
+            }
+
+            if (cursorPos > 0) {
+                current = current.slice(0, cursorPos - 1) + current.slice(cursorPos);
+                cursorPos--;
+            }
+
+            if (current === '' || current === '-') {
+                current = '0';
+                cursorPos = 1;
+            }
+            updateDisplay();
+        }
+
+        function toggleSign() {
+            if (current === '0' || current === '∞' || current === 'LEBLEBİ' || current === 'Hata') return;
+            if (current.startsWith('-')) {
+                current = current.substring(1);
+                if (cursorPos > 0) cursorPos--;
+            } else {
+                current = '-' + current;
+                cursorPos++;
+            }
+            updateDisplay();
+        }
+
+        function percent() {
+            if (current === '0' || current === 'Hata' || current === '∞' || current === 'LEBLEBİ') return;
+            let val = parseFloat(current);
+            current = String(val / 100);
+            cursorPos = current.length;
+            updateDisplay();
+        }
+
+        window.addEventListener('resize', adjustFontSize);
+        
+        // İlk yükleme gösterimi
+        updateDisplay();
+    </script>
+</body>
+</html>
